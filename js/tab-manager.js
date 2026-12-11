@@ -11,6 +11,9 @@ window.MDApp = window.MDApp || {};
   var tabs = [];
   var activeTabId = null;
   var untitledCounter = 1;
+  var recoveryKey = "md_studio_tabs_v1:" + window.location.pathname;
+  var lastRecovery = null;
+  var recoveryFailed = false;
 
   function generateId() {
     return "tab_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
@@ -39,9 +42,90 @@ window.MDApp = window.MDApp || {};
     }
   }
 
-  function openTab(options) {
-    saveCurrentEditorViewState();
+  function persistSession(viewOnly) {
+    if (!tabs.length) return;
 
+    try {
+      // A background window closing should not replace a newer workspace.
+      if (viewOnly && window.localStorage.getItem(recoveryKey) !== lastRecovery) return;
+
+      var snapshot = JSON.stringify({
+        activeTabId: activeTabId,
+        untitledCounter: untitledCounter,
+        tabs: tabs.map(function (tab) {
+          return {
+            id: tab.id,
+            title: tab.title,
+            content: tab.content,
+            savedContent: tab.savedContent === tab.content ? null : tab.savedContent,
+            dirty: tab.dirty,
+            needsSaveAs: Boolean(tab.path || tab.fileHandle || tab.needsSaveAs),
+            selectionStart: tab.selectionStart,
+            selectionEnd: tab.selectionEnd,
+            scrollTop: tab.scrollTop
+          };
+        })
+      });
+
+      if (viewOnly && snapshot === lastRecovery) return;
+      window.localStorage.setItem(recoveryKey, snapshot);
+      lastRecovery = snapshot;
+      recoveryFailed = false;
+    } catch (err) {
+      if (!recoveryFailed && tabs.some(function (tab) { return tab.dirty; })) {
+        recoveryFailed = true;
+        MDApp.App.showToast("브라우저에 복구본을 저장할 수 없습니다. 변경한 문서를 파일로 저장해 주세요.", "warning");
+      }
+    }
+  }
+
+  function saveSessionView() {
+    saveCurrentEditorViewState();
+    persistSession(true);
+  }
+
+  function restoreSession() {
+    var session;
+    try {
+      lastRecovery = window.localStorage.getItem(recoveryKey);
+      session = JSON.parse(lastRecovery);
+    } catch (err) {
+      return false;
+    }
+
+    if (!session || !Array.isArray(session.tabs) || !session.tabs.length ||
+        !session.tabs.every(function (tab) {
+          return tab && typeof tab.id === "string" && typeof tab.title === "string" && typeof tab.content === "string";
+        })) return false;
+
+    tabs = session.tabs.map(function (tab) {
+      return {
+        id: tab.id,
+        path: null,
+        title: tab.title,
+        content: tab.content,
+        savedContent: typeof tab.savedContent === "string" ? tab.savedContent : tab.content,
+        dirty: Boolean(tab.dirty),
+        fileHandle: null,
+        parentHandle: null,
+        // A recovery copy has no permission to write back to its source file.
+        needsSaveAs: Boolean(tab.needsSaveAs),
+        selectionStart: tab.selectionStart || 0,
+        selectionEnd: tab.selectionEnd || 0,
+        scrollTop: tab.scrollTop || 0,
+        undoStack: [],
+        redoStack: []
+      };
+    });
+    if (Number.isSafeInteger(session.untitledCounter) && session.untitledCounter > 0) {
+      untitledCounter = session.untitledCounter;
+    }
+    var activeTab = tabs.find(function (tab) { return tab.id === session.activeTabId; }) || tabs[0];
+    activateTab(activeTab.id);
+    return true;
+  }
+
+  function openTab(options) {
     // Check if file with same path is already open
     if (options.path) {
       var existing = tabs.find(function (t) {
@@ -63,6 +147,7 @@ window.MDApp = window.MDApp || {};
       dirty: Boolean(options.dirty),
       fileHandle: options.fileHandle || null,
       parentHandle: options.parentHandle || null,
+      needsSaveAs: false,
       selectionStart: 0,
       selectionEnd: 0,
       scrollTop: 0,
@@ -95,7 +180,10 @@ window.MDApp = window.MDApp || {};
     saveCurrentEditorViewState();
     activeTabId = target.id;
 
+    persistSession();
     renderTabs();
+    var activeItem = document.querySelector("#tab-list .tab-item.active");
+    if (activeItem) activeItem.scrollIntoView({ block: "nearest", inline: "nearest" });
     if (MDApp.Editor) {
       MDApp.Editor.loadTabContent(target);
     }
@@ -110,6 +198,8 @@ window.MDApp = window.MDApp || {};
     tab.content = newContent;
     var wasDirty = tab.dirty;
     tab.dirty = tab.content !== tab.savedContent;
+    saveCurrentEditorViewState();
+    persistSession();
     if (wasDirty !== tab.dirty) {
       renderTabs();
     }
@@ -124,8 +214,10 @@ window.MDApp = window.MDApp || {};
     if (newTitle) tab.title = newTitle;
     if (newPath) tab.path = newPath;
     if (fileHandle) tab.fileHandle = fileHandle;
+    tab.needsSaveAs = false;
     tab.savedContent = tab.content;
     tab.dirty = false;
+    persistSession();
     renderTabs();
     MDApp.App.updateStatusBar();
   }
@@ -161,6 +253,7 @@ window.MDApp = window.MDApp || {};
       var nextIdx = Math.min(idx, tabs.length - 1);
       activateTab(tabs[nextIdx].id);
     } else {
+      persistSession();
       renderTabs();
     }
   }
@@ -204,6 +297,7 @@ window.MDApp = window.MDApp || {};
         t.fileHandle = newHandle;
       }
     });
+    persistSession();
     renderTabs();
     MDApp.App.updateStatusBar();
   }
@@ -261,6 +355,8 @@ window.MDApp = window.MDApp || {};
   }
 
   MDApp.TabManager = {
+    restoreSession: restoreSession,
+    saveSessionView: saveSessionView,
     openTab: openTab,
     createNewUntitledTab: createNewUntitledTab,
     activateTab: activateTab,

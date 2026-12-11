@@ -1208,6 +1208,11 @@ window.MDApp = window.MDApp || {};
     onClick("status-scroll-sync", function () { toggleScrollSync(); });
     onClick("status-preview-toggle", function () { togglePreview(); });
 
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "hidden") MDApp.TabManager.saveSessionView();
+    });
+    window.addEventListener("pagehide", MDApp.TabManager.saveSessionView);
+
     // Warn before closing browser if dirty tabs exist
     window.addEventListener("beforeunload", function (e) {
       var tabs = MDApp.TabManager.getAllTabs();
@@ -1228,13 +1233,14 @@ window.MDApp = window.MDApp || {};
     initGlobalShortcuts();
     bindToolbarAndSidebarButtons();
 
-    // Open initial Welcome Guide tab
-    MDApp.TabManager.openTab({
-      path: null,
-      title: "환영 가이드.md",
-      content: WELCOME_GUIDE_MD,
-      dirty: false
-    });
+    if (!MDApp.TabManager.restoreSession()) {
+      MDApp.TabManager.openTab({
+        path: null,
+        title: "환영 가이드.md",
+        content: WELCOME_GUIDE_MD,
+        dirty: false
+      });
+    }
 
     MDApp.FSManager.renderTree();
     applyLayoutState();

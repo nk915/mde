@@ -292,7 +292,7 @@ window.MDApp = window.MDApp || {};
       }
 
       // 2. If a root folder is open and it's an untitled tab, offer creating in root folder
-      if (rootDirHandle && !forceSaveAs) {
+      if (rootDirHandle && !forceSaveAs && !tab.needsSaveAs) {
         return new Promise(function (resolve) {
           MDApp.App.showPromptModal({
             title: "현재 폴더에 파일 저장",
