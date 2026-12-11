@@ -1,0 +1,324 @@
+/* ==========================================================================
+   MarkDown Studio - Typora/Obsidian Inspired Markdown Preview & Code Styles
+   ========================================================================== */
+
+.markdown-preview-content {
+  max-width: 840px;
+  margin: 0 auto;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--editor-font-size);
+  line-height: 1.75;
+  word-wrap: break-word;
+}
+
+.markdown-preview-content > *:first-child {
+  margin-top: 0 !important;
+}
+
+/* Headings */
+.markdown-preview-content h1,
+.markdown-preview-content h2,
+.markdown-preview-content h3,
+.markdown-preview-content h4,
+.markdown-preview-content h5,
+.markdown-preview-content h6 {
+  color: var(--text-primary);
+  font-weight: 700;
+  line-height: 1.35;
+  margin-top: 1.5em;
+  margin-bottom: 0.6em;
+}
+
+.markdown-preview-content h1 {
+  font-size: 1.9em;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.markdown-preview-content h2 {
+  font-size: 1.5em;
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.markdown-preview-content h3 {
+  font-size: 1.25em;
+}
+
+.markdown-preview-content h4 {
+  font-size: 1.08em;
+}
+
+.markdown-preview-content h5,
+.markdown-preview-content h6 {
+  font-size: 0.95em;
+  color: var(--text-secondary);
+}
+
+/* Paragraphs & Inline Elements */
+.markdown-preview-content p {
+  margin: 0 0 1em;
+}
+
+.markdown-preview-content a {
+  color: var(--text-accent);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(124, 106, 246, 0.35);
+}
+
+.markdown-preview-content a:hover {
+  border-bottom-color: var(--text-accent);
+}
+
+.markdown-preview-content strong {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.markdown-preview-content del {
+  color: var(--text-muted);
+}
+
+.markdown-preview-content mark {
+  background-color: rgba(245, 166, 35, 0.28);
+  color: var(--text-primary);
+  padding: 0.1em 0.3em;
+  border-radius: 3px;
+}
+
+/* Horizontal Rule */
+.markdown-preview-content hr {
+  border: none;
+  height: 1px;
+  background-color: var(--border-color);
+  margin: 1.8em 0;
+}
+
+/* Lists & Task Lists */
+.markdown-preview-content ul,
+.markdown-preview-content ol {
+  margin: 0 0 1em;
+  padding-left: 1.65em;
+}
+
+.markdown-preview-content li {
+  margin: 0.28em 0;
+}
+
+.markdown-preview-content li.task-list-item {
+  list-style: none;
+  margin-left: -1.35em;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.markdown-preview-content .task-checkbox {
+  margin-top: 0.36em;
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.markdown-preview-content li.task-done > span {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+/* Blockquotes & Obsidian/GitHub Callouts */
+.markdown-preview-content blockquote {
+  margin: 0 0 1.1em;
+  padding: 0.65em 1.1em;
+  border-left: 4px solid var(--accent-primary);
+  background-color: var(--bg-secondary);
+  border-radius: 0 6px 6px 0;
+  color: var(--text-secondary);
+}
+
+.markdown-preview-content blockquote > *:last-child {
+  margin-bottom: 0;
+}
+
+.md-callout {
+  margin: 0 0 1.2em;
+  padding: 12px 15px;
+  border-left: 4px solid var(--accent-primary);
+  background-color: var(--bg-secondary);
+  border-radius: 6px;
+}
+
+.md-callout-title {
+  font-weight: 700;
+  font-size: 0.95em;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.md-callout.callout-note {
+  border-left-color: #4a9eff;
+  background-color: rgba(74, 158, 255, 0.09);
+}
+.md-callout.callout-note .md-callout-title { color: #4a9eff; }
+
+.md-callout.callout-tip {
+  border-left-color: #34c759;
+  background-color: rgba(52, 199, 89, 0.09);
+}
+.md-callout.callout-tip .md-callout-title { color: #34c759; }
+
+.md-callout.callout-important {
+  border-left-color: #a855f7;
+  background-color: rgba(168, 85, 247, 0.09);
+}
+.md-callout.callout-important .md-callout-title { color: #a855f7; }
+
+.md-callout.callout-warning {
+  border-left-color: #f5a623;
+  background-color: rgba(245, 166, 35, 0.1);
+}
+.md-callout.callout-warning .md-callout-title { color: #f5a623; }
+
+.md-callout.callout-caution {
+  border-left-color: #f06565;
+  background-color: rgba(240, 101, 101, 0.1);
+}
+.md-callout.callout-caution .md-callout-title { color: #f06565; }
+
+/* Inline Code & Fenced Code Blocks */
+.markdown-preview-content code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  padding: 0.18em 0.42em;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  color: var(--text-accent);
+}
+
+.md-code-block {
+  margin: 0 0 1.25em;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.md-code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 12px;
+  background-color: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.md-copy-btn {
+  padding: 2px 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.md-copy-btn:hover {
+  background-color: var(--accent-primary);
+  color: #ffffff;
+  border-color: var(--accent-primary);
+}
+
+.md-code-block pre {
+  margin: 0;
+  padding: 13px 16px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  line-height: 1.55;
+}
+
+.md-code-block pre code {
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-size: inherit;
+}
+
+/* Syntax Highlighting Tokens */
+.hl-keyword { color: #c678dd; font-weight: 600; }
+.hl-string  { color: #98c379; }
+.hl-comment { color: #676f7d; font-style: italic; }
+.hl-number  { color: #d19a66; }
+.hl-func    { color: #61afef; }
+.hl-tag     { color: #e06c75; }
+.hl-attr    { color: #d19a66; }
+
+[data-theme="light"] .hl-keyword { color: #a626a4; }
+[data-theme="light"] .hl-string  { color: #50a14f; }
+[data-theme="light"] .hl-comment { color: #90949c; }
+[data-theme="light"] .hl-number  { color: #986801; }
+[data-theme="light"] .hl-func    { color: #4078f2; }
+[data-theme="light"] .hl-tag     { color: #e45649; }
+
+/* Tables */
+.markdown-preview-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 1.3em;
+  font-size: 0.95em;
+}
+
+.markdown-preview-content th,
+.markdown-preview-content td {
+  padding: 9px 13px;
+  border: 1px solid var(--border-color);
+}
+
+.markdown-preview-content th {
+  background-color: var(--bg-secondary);
+  font-weight: 700;
+}
+
+.markdown-preview-content tr:nth-child(even) td {
+  background-color: rgba(128, 128, 150, 0.04);
+}
+
+/* Images */
+.markdown-preview-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  margin: 0.5em 0;
+  border: 1px solid var(--border-subtle);
+}
+
+/* Table of Contents [TOC] */
+.md-toc {
+  margin: 0 0 1.4em;
+  padding: 12px 16px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+}
+
+.md-toc-title {
+  font-weight: 700;
+  font-size: 0.9em;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.md-toc ul {
+  margin: 0;
+  padding-left: 1.2em;
+}

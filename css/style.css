@@ -1,0 +1,1364 @@
+/* ==========================================================================
+   MarkDown Studio - Main Application Styles (Offline / Air-Gapped Ready)
+   Inspired by Obsidian & Typora
+   ========================================================================== */
+
+:root,
+[data-theme="dark"] {
+  --bg-primary: #1e1e24;
+  --bg-secondary: #18181d;
+  --bg-tertiary: #141418;
+  --bg-elevated: #26262f;
+  --bg-hover: #2d2d39;
+  --bg-active: #363646;
+  --bg-selection: rgba(124, 106, 246, 0.25);
+
+  --text-primary: #e4e4eb;
+  --text-secondary: #a0a0b2;
+  --text-muted: #68687a;
+  --text-accent: #8b7cf8;
+
+  --accent-primary: #7c6af6;
+  --accent-hover: #9182ff;
+  --accent-soft: rgba(124, 106, 246, 0.16);
+
+  --border-color: #2c2c37;
+  --border-subtle: #23232c;
+
+  --danger-color: #f06565;
+  --warning-color: #f5a623;
+  --success-color: #4cd964;
+
+  --shadow-dropdown: 0 10px 28px rgba(0, 0, 0, 0.48), 0 2px 6px rgba(0, 0, 0, 0.32);
+  --shadow-modal: 0 20px 50px rgba(0, 0, 0, 0.65);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Apple SD Gothic Neo", "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Consolas", "D2Coding", "SFMono-Regular", "Courier New", monospace;
+  --editor-font-size: 15px;
+  --editor-line-height: 1.65;
+}
+
+[data-theme="light"] {
+  --bg-primary: #ffffff;
+  --bg-secondary: #f5f6f8;
+  --bg-tertiary: #ebedf0;
+  --bg-elevated: #ffffff;
+  --bg-hover: #e9ecf2;
+  --bg-active: #dfe3ec;
+  --bg-selection: rgba(91, 72, 217, 0.18);
+
+  --text-primary: #1f2328;
+  --text-secondary: #57606a;
+  --text-muted: #8c959f;
+  --text-accent: #5b48d9;
+
+  --accent-primary: #5b48d9;
+  --accent-hover: #4836c4;
+  --accent-soft: rgba(91, 72, 217, 0.12);
+
+  --border-color: #d8dee4;
+  --border-subtle: #e6ebf1;
+
+  --danger-color: #cf222e;
+  --warning-color: #bf8700;
+  --success-color: #1a7f37;
+
+  --shadow-dropdown: 0 8px 24px rgba(31, 35, 40, 0.15), 0 1px 3px rgba(31, 35, 40, 0.1);
+  --shadow-modal: 0 16px 40px rgba(31, 35, 40, 0.24);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(136, 136, 156, 0.28);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(136, 136, 156, 0.48);
+}
+
+/* App Shell */
+.app-container {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+}
+
+/* ==========================================================================
+   1. Top Main Menu Bar (Desktop App Style with Extensible Dropdowns)
+   ========================================================================== */
+.top-menubar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  padding: 0 10px;
+  background-color: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-color);
+  z-index: 1000;
+  flex-shrink: 0;
+}
+
+.menubar-left {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 100%;
+}
+
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 4px;
+  font-weight: 700;
+  font-size: 12.5px;
+  color: var(--text-accent);
+  letter-spacing: -0.2px;
+  margin-right: 4px;
+}
+
+.app-brand svg {
+  width: 16px;
+  height: 16px;
+  stroke: var(--accent-primary);
+}
+
+.menubar-menus {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  gap: 2px;
+}
+
+.menu-root {
+  position: relative;
+  height: 24px;
+  display: flex;
+  align-items: center;
+}
+
+.menu-trigger {
+  height: 24px;
+  padding: 0 9px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12.5px;
+  border-radius: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  transition: background-color 0.1s ease;
+}
+
+.menu-trigger:hover,
+.menu-root.open > .menu-trigger {
+  background-color: var(--bg-hover);
+}
+
+.menu-root.open > .menu-trigger {
+  background-color: var(--accent-soft);
+  color: var(--text-accent);
+  font-weight: 600;
+}
+
+.menu-dropdown {
+  display: none;
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 0;
+  min-width: 240px;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  box-shadow: var(--shadow-dropdown);
+  padding: 5px;
+  z-index: 2000;
+}
+
+.menu-root.open > .menu-dropdown {
+  display: block;
+}
+
+.menu-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  border-radius: 4px;
+  cursor: pointer;
+  gap: 16px;
+}
+
+.menu-option:hover:not(.disabled) {
+  background-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+.menu-option:hover:not(.disabled) .menu-option-shortcut,
+.menu-option:hover:not(.disabled) .menu-option-check,
+.menu-option:hover:not(.disabled) .menu-submenu-arrow {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.menu-option.disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.menu-option-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.menu-option-check {
+  width: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--accent-primary);
+  font-weight: bold;
+}
+
+.menu-option-label {
+  white-space: nowrap;
+}
+
+.menu-option-shortcut {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.menu-divider {
+  height: 1px;
+  background-color: var(--border-color);
+  margin: 4px 6px;
+}
+
+/* Submenu support */
+.menu-has-submenu > .menu-dropdown-sub {
+  display: none;
+  position: absolute;
+  top: -4px;
+  left: calc(100% + 2px);
+  min-width: 210px;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  box-shadow: var(--shadow-dropdown);
+  padding: 5px;
+  z-index: 2100;
+}
+
+.menu-has-submenu:hover > .menu-dropdown-sub {
+  display: block;
+}
+
+.menu-submenu-arrow {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.menubar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.menubar-badge {
+  font-size: 11px;
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+
+/* ==========================================================================
+   2. Formatting & View Toolbar
+   ========================================================================== */
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 38px;
+  padding: 0 10px;
+  background-color: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+  gap: 6px;
+  overflow-x: auto;
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.toolbar-divider {
+  width: 1px;
+  height: 18px;
+  background-color: var(--border-color);
+  margin: 0 4px;
+  flex-shrink: 0;
+}
+
+.tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  flex-shrink: 0;
+}
+
+.tool-btn svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+}
+
+.tool-btn:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.tool-btn.active {
+  background-color: var(--accent-soft);
+  color: var(--text-accent);
+  border-color: rgba(124, 106, 246, 0.35);
+}
+
+.tool-btn-primary {
+  background-color: var(--accent-soft);
+  color: var(--text-accent);
+  border-color: rgba(124, 106, 246, 0.3);
+}
+
+.tool-btn-primary:hover {
+  background-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   3. Main 3-Pane Workspace Layout
+   ========================================================================== */
+.workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Pane Resizer */
+.pane-resizer {
+  width: 5px;
+  background-color: var(--border-subtle);
+  border-left: 1px solid var(--border-color);
+  cursor: col-resize;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease;
+  z-index: 20;
+}
+
+.pane-resizer:hover,
+.pane-resizer.dragging {
+  background-color: var(--accent-primary);
+}
+
+.pane-resizer.hidden {
+  display: none !important;
+}
+
+/* ==========================================================================
+   3.1 Left Sidebar (Folder & File Explorer)
+   ========================================================================== */
+.sidebar-pane {
+  width: 260px;
+  min-width: 170px;
+  max-width: 520px;
+  background-color: var(--bg-secondary);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.sidebar-pane.hidden {
+  display: none !important;
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  gap: 6px;
+}
+
+.sidebar-folder-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sidebar-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.icon-btn {
+  width: 25px;
+  height: 25px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.icon-btn:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.icon-btn svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+}
+
+.sidebar-search-box {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.search-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-input-wrap svg {
+  position: absolute;
+  left: 8px;
+  width: 13px;
+  height: 13px;
+  stroke: var(--text-muted);
+  fill: none;
+  stroke-width: 2;
+}
+
+.sidebar-search-input {
+  width: 100%;
+  height: 27px;
+  padding: 0 24px 0 27px;
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 5px;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.sidebar-search-input:focus {
+  border-color: var(--accent-primary);
+}
+
+.sidebar-tree-container {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 6px 16px;
+}
+
+.sidebar-empty-state {
+  padding: 28px 14px;
+  text-align: center;
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.sidebar-empty-state p {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.btn-open-folder {
+  padding: 7px 14px;
+  background-color: var(--accent-primary);
+  color: #ffffff;
+  border: none;
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 0.15s ease;
+}
+
+.btn-open-folder:hover {
+  background-color: var(--accent-hover);
+}
+
+/* Tree Node Styles */
+.tree-node {
+  user-select: none;
+}
+
+.tree-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 27px;
+  padding: 0 6px;
+  border-radius: 5px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  transition: background-color 0.1s ease;
+}
+
+.tree-row:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.tree-row.active {
+  background-color: var(--accent-soft);
+  color: var(--text-accent);
+  font-weight: 600;
+}
+
+.tree-row-left {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.tree-chevron {
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: var(--text-muted);
+  transition: transform 0.15s ease;
+  flex-shrink: 0;
+}
+
+.tree-chevron.expanded {
+  transform: rotate(90deg);
+}
+
+.tree-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tree-icon svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  fill: none;
+}
+
+.tree-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tree-row-actions {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.tree-row:hover .tree-row-actions {
+  display: flex;
+}
+
+.tree-action-btn {
+  width: 20px;
+  height: 20px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 3px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+}
+
+.tree-action-btn:hover {
+  background-color: var(--bg-active);
+  color: var(--text-primary);
+}
+
+.tree-action-btn.danger:hover {
+  color: var(--danger-color);
+}
+
+.tree-children {
+  padding-left: 13px;
+  border-left: 1px solid var(--border-subtle);
+  margin-left: 11px;
+}
+
+.tree-children.collapsed {
+  display: none;
+}
+
+/* ==========================================================================
+   3.2 Center Pane (Multi-Tab Bar + Markdown Editor)
+   ========================================================================== */
+.editor-pane {
+  flex: 1;
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background-color: var(--bg-primary);
+  overflow: hidden;
+}
+
+.editor-pane.hidden {
+  display: none !important;
+}
+
+/* Multi-Tab Bar */
+.tab-bar {
+  display: flex;
+  align-items: center;
+  height: 35px;
+  background-color: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-color);
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+
+.tab-bar::-webkit-scrollbar {
+  height: 3px;
+}
+
+.tab-list {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.tab-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 100%;
+  min-width: 120px;
+  max-width: 220px;
+  padding: 0 10px 0 12px;
+  background-color: var(--bg-secondary);
+  border-right: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  position: relative;
+  flex-shrink: 0;
+  transition: background-color 0.1s ease;
+}
+
+.tab-item:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.tab-item.active {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.tab-item.active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background-color: var(--accent-primary);
+}
+
+.tab-title {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tab-dirty-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--warning-color);
+  display: none;
+  flex-shrink: 0;
+}
+
+.tab-item.dirty .tab-dirty-dot {
+  display: inline-block;
+}
+
+.tab-close-btn {
+  width: 18px;
+  height: 18px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.tab-close-btn:hover {
+  background-color: var(--bg-active);
+  color: var(--danger-color);
+}
+
+.tab-new-btn {
+  width: 30px;
+  height: 30px;
+  margin-left: 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tab-new-btn:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+/* Find & Replace Floating Bar */
+.find-replace-bar {
+  display: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 12px;
+  background-color: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.find-replace-bar.open {
+  display: flex;
+}
+
+.find-input {
+  height: 26px;
+  padding: 0 8px;
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  color: var(--text-primary);
+  font-size: 12px;
+  width: 170px;
+  outline: none;
+}
+
+.find-input:focus {
+  border-color: var(--accent-primary);
+}
+
+.find-btn {
+  height: 26px;
+  padding: 0 9px;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  color: var(--text-primary);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.find-btn:hover {
+  background-color: var(--bg-hover);
+}
+
+.find-count {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin: 0 4px;
+}
+
+/* Editor Area (Line Numbers + Textarea) */
+.editor-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+.line-numbers {
+  width: 48px;
+  padding: 18px 8px 40px 4px;
+  background-color: var(--bg-primary);
+  border-right: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--editor-font-size);
+  line-height: var(--editor-line-height);
+  text-align: right;
+  overflow: hidden;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.line-numbers.hidden {
+  display: none !important;
+}
+
+.markdown-textarea {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  padding: 18px 24px 60px 20px;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  border: none;
+  outline: none;
+  resize: none;
+  font-family: var(--font-mono);
+  font-size: var(--editor-font-size);
+  line-height: var(--editor-line-height);
+  tab-size: 2;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  user-select: text;
+}
+
+.markdown-textarea.nowrap {
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.markdown-textarea::selection {
+  background-color: var(--bg-selection);
+}
+
+/* ==========================================================================
+   3.3 Right Pane (Real-time Markdown Preview & Hide Toggle)
+   ========================================================================== */
+.preview-pane {
+  width: 45%;
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background-color: var(--bg-primary);
+  overflow: hidden;
+}
+
+.preview-pane.hidden {
+  display: none !important;
+}
+
+.preview-pane.full-width {
+  flex: 1;
+  width: 100% !important;
+}
+
+.preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 35px;
+  padding: 0 12px;
+  background-color: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.preview-header-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.preview-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.preview-scroll-container {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 32px 60px;
+  user-select: text;
+}
+
+/* ==========================================================================
+   4. Bottom Status Bar
+   ========================================================================== */
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 25px;
+  padding: 0 12px;
+  background-color: var(--bg-tertiary);
+  border-top: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  flex-shrink: 0;
+  z-index: 100;
+}
+
+.status-left,
+.status-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.status-item.clickable {
+  cursor: pointer;
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+
+.status-item.clickable:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--success-color);
+}
+
+.status-dot.dirty {
+  background-color: var(--warning-color);
+}
+
+/* ==========================================================================
+   5. Modals & Toast Notifications
+   ========================================================================== */
+.modal-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(2px);
+  align-items: center;
+  justify-content: center;
+  z-index: 5000;
+}
+
+.modal-backdrop.open {
+  display: flex;
+}
+
+.modal-dialog {
+  width: 92%;
+  max-width: 460px;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  box-shadow: var(--shadow-modal);
+  overflow: hidden;
+  animation: modalFadeIn 0.14s ease-out;
+}
+
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--border-color);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.modal-body {
+  padding: 16px;
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.55;
+  max-height: 68vh;
+  overflow-y: auto;
+}
+
+.modal-field {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.modal-field label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.modal-input {
+  height: 34px;
+  padding: 0 10px;
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 5px;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.modal-input:focus {
+  border-color: var(--accent-primary);
+}
+
+.modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 11px 16px;
+  background-color: var(--bg-secondary);
+  border-top: 1px solid var(--border-color);
+}
+
+.btn {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.btn:hover {
+  background-color: var(--bg-hover);
+}
+
+.btn-primary {
+  background-color: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+.btn-primary:hover {
+  background-color: var(--accent-hover);
+}
+
+.btn-danger {
+  background-color: var(--danger-color);
+  border-color: var(--danger-color);
+  color: #ffffff;
+}
+
+/* Toast Notifications */
+.toast-container {
+  position: fixed;
+  bottom: 36px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 6000;
+  pointer-events: none;
+}
+
+.toast {
+  padding: 9px 14px;
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--accent-primary);
+  border-radius: 6px;
+  box-shadow: var(--shadow-dropdown);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  pointer-events: auto;
+  animation: toastSlideIn 0.18s ease-out;
+}
+
+.toast.success {
+  border-left-color: var(--success-color);
+}
+.toast.warning {
+  border-left-color: var(--warning-color);
+}
+.toast.error {
+  border-left-color: var(--danger-color);
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Shortcut Table inside Modal */
+.shortcut-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 6px;
+}
+
+.shortcut-table th,
+.shortcut-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+  font-size: 12.5px;
+}
+
+.kbd-badge {
+  display: inline-block;
+  padding: 2px 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  color: var(--text-accent);
+}
+
+/* ==========================================================================
+   6. VIM Mode Status & Ex Command Bar
+   ========================================================================== */
+.vim-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  padding: 0 10px;
+  background-color: var(--bg-secondary);
+  border-top: 1px solid var(--border-color);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  flex-shrink: 0;
+  gap: 10px;
+}
+
+.vim-bar.open {
+  display: flex;
+}
+
+.vim-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.vim-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.3px;
+  flex-shrink: 0;
+}
+
+.vim-mode-badge.mode-normal {
+  background-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+.vim-mode-badge.mode-insert {
+  background-color: var(--success-color);
+  color: #111115;
+}
+
+.vim-mode-badge.mode-visual,
+.vim-mode-badge.mode-visual_line {
+  background-color: var(--warning-color);
+  color: #111115;
+}
+
+.vim-mode-badge.mode-command {
+  background-color: var(--bg-active);
+  color: var(--text-accent);
+}
+
+.vim-cmd-input {
+  display: none;
+  flex: 1;
+  height: 22px;
+  padding: 0 6px;
+  background-color: var(--bg-primary);
+  border: 1px solid var(--accent-primary);
+  border-radius: 3px;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  outline: none;
+}
+
+.vim-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+}
+
+.vim-key-seq {
+  color: var(--warning-color);
+  font-weight: 700;
+  min-width: 30px;
+  text-align: right;
+}
+
+.vim-status-normal {
+  color: var(--text-accent);
+  font-weight: 700;
+}
+.vim-status-insert {
+  color: var(--success-color);
+  font-weight: 700;
+}
+.vim-status-visual,
+.vim-status-visual_line {
+  color: var(--warning-color);
+  font-weight: 700;
+}
+
