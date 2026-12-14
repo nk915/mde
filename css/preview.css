@@ -123,6 +123,10 @@
   flex-shrink: 0;
 }
 
+.markdown-preview-content .task-checkbox:disabled {
+  cursor: default;
+}
+
 .markdown-preview-content li.task-done > span {
   text-decoration: line-through;
   color: var(--text-muted);

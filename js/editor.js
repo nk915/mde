@@ -58,7 +58,7 @@ window.MDApp = window.MDApp || {};
         }
 
         var checkbox = e.target.closest(".task-checkbox");
-        if (checkbox) {
+        if (checkbox && !MDApp.App.isPreviewMode()) {
           var lineNum = parseInt(checkbox.getAttribute("data-line"), 10);
           if (!isNaN(lineNum)) {
             toggleTaskCheckboxAtLine(lineNum, checkbox.checked);
@@ -154,8 +154,18 @@ window.MDApp = window.MDApp || {};
   }
 
   function renderPreview() {
-    if (!previewEl || !textarea) return;
-    previewEl.innerHTML = MDApp.MarkdownEngine.render(textarea.value);
+    if (!textarea || MDApp.App.isPreviewMode()) return;
+    renderDocumentPreview(textarea.value, false);
+  }
+
+  function renderDocumentPreview(content, readOnly) {
+    if (!previewEl) return;
+    previewEl.innerHTML = MDApp.MarkdownEngine.render(content);
+    if (readOnly) {
+      previewEl.querySelectorAll(".task-checkbox").forEach(function (checkbox) {
+        checkbox.disabled = true;
+      });
+    }
   }
 
   function toggleTaskCheckboxAtLine(lineNumber, isChecked) {
@@ -584,6 +594,7 @@ window.MDApp = window.MDApp || {};
     init: init,
     loadTabContent: loadTabContent,
     renderPreview: renderPreview,
+    renderDocumentPreview: renderDocumentPreview,
     updateLineNumbers: updateLineNumbers,
     undo: undo,
     redo: redo,

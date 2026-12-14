@@ -45,6 +45,9 @@
           <svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
           <span>폴더 열기</span>
         </button>
+        <button type="button" class="tool-btn" id="btn-preview-mode" data-command="view.modePreview" aria-pressed="false">
+          <span>미리보기 모드</span>
+        </button>
         <button type="button" class="tool-btn" data-command="file.save" title="현재 파일 저장 (Ctrl+S)">
           <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
           <span>저장</span>
@@ -206,12 +209,13 @@
               <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
               <circle cx="12" cy="12" r="3"></circle>
             </svg>
-            <span>마크다운 미리보기</span>
+            <span id="preview-title">마크다운 미리보기</span>
           </div>
           <div class="preview-header-actions">
-            <button type="button" class="tool-btn" data-command="file.exportHtml" title="현재 미리보기를 HTML 파일로 내보내기">
+            <button type="button" class="tool-btn" id="preview-export-btn" data-command="file.exportHtml" title="현재 미리보기를 HTML 파일로 내보내기">
               <span>HTML 내보내기</span>
             </button>
+            <button type="button" class="tool-btn tool-btn-primary" id="preview-edit-btn" data-command="file.editPreview" hidden>편집하기</button>
             <button type="button" class="icon-btn" id="preview-close-btn" title="우측 미리보기 창 숨기기 (Ctrl+P)">
               <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
@@ -219,6 +223,7 @@
         </div>
 
         <div class="preview-scroll-container" id="preview-scroll-container">
+          <p class="preview-message" id="preview-message" role="status" hidden></p>
           <article class="markdown-preview-content" id="markdown-preview"></article>
         </div>
       </section>

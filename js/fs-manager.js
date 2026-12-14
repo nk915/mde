@@ -92,7 +92,7 @@ window.MDApp = window.MDApp || {};
         var handle = await window.showDirectoryPicker({ mode: "readwrite" });
         rootDirHandle = handle;
         expandedPaths[""] = true;
-        await refreshTree();
+        await refreshTree(true);
         MDApp.App.showToast("폴더 열기 완료: " + handle.name, "success");
       } catch (err) {
         if (err && err.name === "AbortError") return;
@@ -182,12 +182,13 @@ window.MDApp = window.MDApp || {};
 
     sortTreeRecursive(rootNode);
     rootTree = rootNode;
+    MDApp.App.clearFilePreview();
     updateHeaderTitle(rootName);
     renderTree();
     MDApp.App.showToast("폴더 로드 완료: " + rootName, "success");
   }
 
-  async function refreshTree() {
+  async function refreshTree(folderChanged) {
     if (!rootDirHandle) {
       renderTree();
       return;
@@ -200,6 +201,7 @@ window.MDApp = window.MDApp || {};
       handle: rootDirHandle,
       children: children
     };
+    if (folderChanged) MDApp.App.clearFilePreview();
     updateHeaderTitle(rootDirHandle.name);
     renderTree();
   }
@@ -215,24 +217,48 @@ window.MDApp = window.MDApp || {};
   /* ------------------------------------------------------------------------
      3. Read & Write Files
      ------------------------------------------------------------------------ */
-  async function openFileNode(node) {
-    if (!node || node.kind !== "file") return;
-    try {
-      var text = "";
-      if (node.handle) {
-        var file = await node.handle.getFile();
-        text = await file.text();
-      } else if (node.fileObj) {
-        text = await node.fileObj.text();
+  async function readFileNode(node) {
+    var file = node.handle ? await node.handle.getFile() : node.fileObj;
+    return file.text();
+  }
+
+  async function findOpenFileTab(node) {
+    var tabs = MDApp.TabManager.getAllTabs();
+    for (var i = 0; i < tabs.length; i++) {
+      var tab = tabs[i];
+      if (node.fileObj && tab.sourceFile === node.fileObj) return tab;
+      if (!node.handle || !tab.fileHandle) continue;
+      if (node.handle === tab.fileHandle) return tab;
+      if (node.name === tab.fileHandle.name && typeof node.handle.isSameEntry === "function" &&
+          await node.handle.isSameEntry(tab.fileHandle)) {
+        return tab;
       }
-      MDApp.TabManager.openTab({
-        path: node.path,
-        title: node.name,
-        content: text,
-        fileHandle: node.handle || null,
-        parentHandle: node.parentHandle || null
-      });
-      renderTree();
+    }
+    return null;
+  }
+
+  function activateFileNode(node, content, tab) {
+    if (tab && MDApp.TabManager.getAllTabs().includes(tab)) {
+      MDApp.TabManager.activateTab(tab.id);
+      return;
+    }
+    MDApp.TabManager.openTab({
+      path: node.path,
+      title: node.name,
+      content: content,
+      fileHandle: node.handle,
+      parentHandle: node.parentHandle,
+      sourceFile: node.fileObj,
+      skipPathMatch: true
+    });
+  }
+
+  async function openFileNode(node) {
+    var folder = rootTree;
+    try {
+      var tab = await findOpenFileTab(node);
+      var text = tab ? tab.content : await readFileNode(node);
+      if (folder === rootTree && !MDApp.App.isPreviewMode()) activateFileNode(node, text, tab);
     } catch (err) {
       console.error("[FSManager] Failed to read file:", err);
       MDApp.App.showToast("파일을 읽는 중 오류가 발생했습니다: " + err.message, "error");
@@ -256,14 +282,8 @@ window.MDApp = window.MDApp || {};
         });
         for (var i = 0; i < handles.length; i++) {
           var h = handles[i];
-          var f = await h.getFile();
-          var content = await f.text();
-          MDApp.TabManager.openTab({
-            path: f.name,
-            title: f.name,
-            content: content,
-            fileHandle: h
-          });
+          var node = { name: h.name, path: h.name, handle: h };
+          await openFileNode(node);
         }
       } catch (err) {
         if (err && err.name === "AbortError") return;
@@ -468,6 +488,7 @@ window.MDApp = window.MDApp || {};
         var newName = ensureMdExtension(rawNewName);
         if (!newName || newName === node.name) return;
         try {
+          var tab = await findOpenFileTab(node);
           var oldFile = await node.handle.getFile();
           var content = await oldFile.text();
 
@@ -481,7 +502,7 @@ window.MDApp = window.MDApp || {};
           var parentDir = node.path.indexOf("/") !== -1 ? node.path.slice(0, node.path.lastIndexOf("/")) : "";
           var newPath = parentDir ? parentDir + "/" + newName : newName;
 
-          MDApp.TabManager.updateTabPathOnRename(node.path, newPath, newName, newHandle);
+          if (tab) MDApp.TabManager.updateTabPathOnRename(node.path, newPath, newName, newHandle, tab.id);
           await refreshTree();
           MDApp.App.showToast("이름 변경 완료: " + newName, "success");
         } catch (err) {
@@ -505,8 +526,18 @@ window.MDApp = window.MDApp || {};
       danger: true,
       onConfirm: async function () {
         try {
+          var tabsToClose;
+          if (node.kind === "file") {
+            tabsToClose = [await findOpenFileTab(node)];
+          } else {
+            tabsToClose = await Promise.all(MDApp.TabManager.getAllTabs().map(async function (tab) {
+              return tab.fileHandle && await node.handle.resolve(tab.fileHandle) ? tab : null;
+            }));
+          }
           await node.parentHandle.removeEntry(node.name, { recursive: true });
-          MDApp.TabManager.closeTabsByPrefix(node.path);
+          tabsToClose.forEach(function (tab) {
+            if (tab) MDApp.TabManager.closeTab(tab.id, true);
+          });
           await refreshTree();
           MDApp.App.showToast("삭제 완료: " + node.name, "success");
         } catch (err) {
@@ -535,6 +566,7 @@ window.MDApp = window.MDApp || {};
     var container = document.getElementById("file-tree");
     if (!container) return;
 
+    var scrollTop = container.scrollTop;
     container.innerHTML = "";
 
     if (!rootTree) {
@@ -557,8 +589,9 @@ window.MDApp = window.MDApp || {};
       return;
     }
 
-    var activeTab = MDApp.TabManager ? MDApp.TabManager.getActiveTab() : null;
-    var activePath = activeTab ? activeTab.path : null;
+    var previewMode = MDApp.App.isPreviewMode();
+    var activeTab = MDApp.TabManager.getActiveTab();
+    var activePath = previewMode ? MDApp.App.getPreviewFilePath() : activeTab && activeTab.path;
 
     function buildNodeDom(node) {
       if (!matchesFilter(node, searchQuery)) return null;
@@ -569,6 +602,7 @@ window.MDApp = window.MDApp || {};
       var row = document.createElement("div");
       var isActive = node.kind === "file" && activePath && node.path === activePath;
       row.className = "tree-row" + (isActive ? " active" : "");
+      if (isActive) row.setAttribute("aria-current", "true");
 
       var isExpanded = searchQuery ? true : Boolean(expandedPaths[node.path]);
 
@@ -603,7 +637,7 @@ window.MDApp = window.MDApp || {};
       row.appendChild(left);
 
       // Action buttons on hover
-      if (node.handle) {
+      if (node.handle && !previewMode) {
         var actions = document.createElement("div");
         actions.className = "tree-row-actions";
 
@@ -649,6 +683,8 @@ window.MDApp = window.MDApp || {};
         if (node.kind === "directory") {
           expandedPaths[node.path] = !expandedPaths[node.path];
           renderTree();
+        } else if (previewMode) {
+          MDApp.App.previewFile(node);
         } else {
           openFileNode(node);
         }
@@ -680,6 +716,7 @@ window.MDApp = window.MDApp || {};
       emptyFolder.innerHTML = "<p>폴더 내에 마크다운 파일이 없습니다.<br/>상단 [+] 버튼으로 새 파일을 만들어보세요.</p>";
       container.appendChild(emptyFolder);
     }
+    container.scrollTop = scrollTop;
   }
 
   function setSearchQuery(q) {
@@ -710,6 +747,9 @@ window.MDApp = window.MDApp || {};
     handleFallbackFolderFiles: handleFallbackFolderFiles,
     refreshTree: refreshTree,
     renderTree: renderTree,
+    readFileNode: readFileNode,
+    findOpenFileTab: findOpenFileTab,
+    activateFileNode: activateFileNode,
     saveTabToDisk: saveTabToDisk,
     downloadFile: downloadFile,
     promptNewFile: promptNewFile,

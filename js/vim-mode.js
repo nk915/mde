@@ -873,6 +873,7 @@ window.MDApp = window.MDApp || {};
   }
 
   function toggleVimMode() {
+    if (MDApp.App.isPreviewMode()) return;
     enabled = !enabled;
     safeSetStorage("md_studio_vim_enabled", String(enabled));
     if (enabled) {
@@ -941,6 +942,7 @@ window.MDApp = window.MDApp || {};
       app.Commands.register("view.toggleVim", {
         label: "VIM 편집 모드 사용",
         shortcut: "Alt+V",
+        isEnabled: function () { return !app.App.isPreviewMode(); },
         isChecked: function () { return enabled; },
         execute: function () { toggleVimMode(); }
       });

@@ -36,6 +36,10 @@ window.MDApp = window.MDApp || {};
 
   var isSyncingEditor = false;
   var isSyncingPreview = false;
+  var previousEditorMode = "split";
+  var previousEditorScroll = 0;
+  var previousPreviewScroll = 0;
+  var previewDocument = null;
 
   var WELCOME_GUIDE_MD = [
     "# MarkDown Studio에 오신 것을 환영합니다",
@@ -110,15 +114,18 @@ window.MDApp = window.MDApp || {};
     var previewPane = document.getElementById("preview-pane");
     var lineNumbersEl = document.getElementById("line-numbers");
     var textarea = document.getElementById("markdown-input");
+    var previewMode = isPreviewMode();
+    var sidebarVisible = previewMode || state.sidebarVisible;
+    document.documentElement.setAttribute("data-view-mode", state.viewMode);
 
     // 1. Sidebar visibility
     if (sidebarEl && resizerSidebar) {
-      sidebarEl.classList.toggle("hidden", !state.sidebarVisible);
-      resizerSidebar.classList.toggle("hidden", !state.sidebarVisible);
+      sidebarEl.classList.toggle("hidden", !sidebarVisible);
+      resizerSidebar.classList.toggle("hidden", !sidebarVisible);
     }
 
     // 2. Editor & Preview visibility based on previewVisible / viewMode
-    if (state.viewMode === "preview-only") {
+    if (previewMode) {
       state.previewVisible = true;
       if (editorPane) editorPane.classList.add("hidden");
       if (resizerPreview) resizerPreview.classList.add("hidden");
@@ -160,7 +167,11 @@ window.MDApp = window.MDApp || {};
 
     // 5. Update toolbar active buttons
     var btnToggleSidebar = document.getElementById("btn-toggle-sidebar");
-    if (btnToggleSidebar) btnToggleSidebar.classList.toggle("active", state.sidebarVisible);
+    if (btnToggleSidebar) btnToggleSidebar.classList.toggle("active", sidebarVisible);
+
+    var btnPreviewMode = document.getElementById("btn-preview-mode");
+    btnPreviewMode.classList.toggle("active", previewMode);
+    btnPreviewMode.setAttribute("aria-pressed", String(previewMode));
 
     var btnTogglePreview = document.getElementById("btn-toggle-preview");
     if (btnTogglePreview) {
@@ -178,25 +189,128 @@ window.MDApp = window.MDApp || {};
   }
 
   function toggleSidebar() {
+    if (isPreviewMode()) return;
     state.sidebarVisible = !state.sidebarVisible;
     applyLayoutState();
   }
 
   function togglePreview() {
-    if (state.previewVisible) {
-      state.previewVisible = false;
-      state.viewMode = "editor-only";
-    } else {
-      state.previewVisible = true;
-      state.viewMode = "split";
-    }
-    applyLayoutState();
+    if (isPreviewMode()) setViewMode(previousEditorMode);
+    else setViewMode(state.previewVisible ? "editor-only" : "split");
+  }
+
+  function isPreviewMode() {
+    return state.viewMode === "preview-only";
+  }
+
+  function canEdit() {
+    return !isPreviewMode();
   }
 
   function setViewMode(mode) {
+    var wasPreviewing = isPreviewMode();
+    if (mode === state.viewMode) return;
+    var textarea = document.getElementById("markdown-input");
+    var previewScroll = document.getElementById("preview-scroll-container");
+    if (mode === "preview-only") {
+      previousEditorMode = state.viewMode;
+      previousEditorScroll = textarea.scrollTop;
+      previousPreviewScroll = previewScroll.scrollTop;
+      MDApp.TabManager.saveSessionView();
+      previewDocument = MDApp.TabManager.getActiveTab();
+    } else {
+      previewDocument = null;
+    }
+
     state.viewMode = mode;
     state.previewVisible = mode !== "editor-only";
     applyLayoutState();
+    if (isPreviewMode() || wasPreviewing) {
+      renderPreviewMode();
+      MDApp.FSManager.renderTree();
+      if (wasPreviewing) {
+        isSyncingPreview = true;
+        previewScroll.scrollTop = previousPreviewScroll;
+        textarea.scrollTop = previousEditorScroll;
+        requestAnimationFrame(function () { isSyncingPreview = false; });
+      }
+    }
+  }
+
+  function getDisplayedDocument() {
+    if (!isPreviewMode()) return MDApp.TabManager.getActiveTab();
+    return previewDocument && typeof previewDocument.content === "string" ? previewDocument : null;
+  }
+
+  function getPreviewFilePath() {
+    return previewDocument && previewDocument.node ? previewDocument.node.path : null;
+  }
+
+  function renderPreviewMode() {
+    var previewMode = isPreviewMode();
+    var visibleDocument = getDisplayedDocument();
+    var titleEl = document.getElementById("preview-title");
+    var messageEl = document.getElementById("preview-message");
+    var editButton = document.getElementById("preview-edit-btn");
+    titleEl.textContent = previewMode && previewDocument ? previewDocument.title : "마크다운 미리보기";
+    titleEl.title = titleEl.textContent;
+    messageEl.hidden = !previewMode || Boolean(visibleDocument);
+    if (!messageEl.hidden) {
+      messageEl.textContent = previewDocument
+        ? (previewDocument.error || "파일을 불러오는 중입니다.")
+        : "왼쪽 파일 목록에서 미리 볼 문서를 선택하세요.";
+    }
+    editButton.hidden = !previewMode;
+    editButton.disabled = !visibleDocument;
+    document.getElementById("preview-export-btn").disabled = previewMode && !visibleDocument;
+    document.getElementById("preview-close-btn").title = previewMode
+      ? "미리보기 모드 종료 (Ctrl+P)"
+      : "우측 미리보기 창 숨기기 (Ctrl+P)";
+    if (previewMode) {
+      MDApp.Editor.renderDocumentPreview(visibleDocument ? visibleDocument.content : "", true);
+      document.getElementById("preview-scroll-container").scrollTop = 0;
+    } else {
+      MDApp.Editor.renderPreview();
+    }
+    updateStatusBar();
+  }
+
+  async function previewFile(node) {
+    var selection = { node: node, title: node.name, path: node.path };
+    previewDocument = selection;
+    renderPreviewMode();
+    MDApp.FSManager.renderTree();
+
+    try {
+      var tab = await MDApp.FSManager.findOpenFileTab(node);
+      if (previewDocument !== selection) return;
+      var content = tab && tab.dirty ? tab.content : await MDApp.FSManager.readFileNode(node);
+      if (previewDocument !== selection) return;
+      selection.tab = tab;
+      selection.content = content;
+      selection.dirty = Boolean(tab && tab.dirty);
+    } catch (err) {
+      if (previewDocument !== selection) return;
+      console.error("[FSManager] Failed to preview file:", err);
+      selection.error = "파일을 읽을 수 없습니다. 파일에 접근할 수 있는지 확인해 주세요.";
+    }
+    renderPreviewMode();
+  }
+
+  function clearFilePreview() {
+    if (!isPreviewMode()) return;
+    previewDocument = null;
+    renderPreviewMode();
+  }
+
+  function editPreview() {
+    var selection = getDisplayedDocument();
+    if (!isPreviewMode() || !selection) return;
+    setViewMode(previousEditorMode);
+    if (selection.node) {
+      MDApp.FSManager.activateFileNode(selection.node, selection.content, selection.tab);
+    }
+    document.getElementById("markdown-input").focus({ preventScroll: true });
   }
 
   function toggleScrollSync() {
@@ -225,7 +339,7 @@ window.MDApp = window.MDApp || {};
      2. Bidirectional Scroll Synchronization & Pane Resizers
      ------------------------------------------------------------------------ */
   function handleEditorScroll() {
-    if (!state.scrollSync || !state.previewVisible || isSyncingEditor) return;
+    if (!state.scrollSync || state.viewMode !== "split" || isSyncingEditor) return;
     var textarea = document.getElementById("markdown-input");
     var previewScroll = document.getElementById("preview-scroll-container");
     if (!textarea || !previewScroll) return;
@@ -326,6 +440,10 @@ window.MDApp = window.MDApp || {};
   function registerDefaultCommandsAndMenus() {
     var C = MDApp.Commands;
     var M = MDApp.MenuBar;
+    function registerEditorCommand(id, config) {
+      config.isEnabled = canEdit;
+      C.register(id, config);
+    }
 
     // --- File Commands ---
     C.register("file.openFolder", {
@@ -333,7 +451,7 @@ window.MDApp = window.MDApp || {};
       shortcut: "Ctrl+O",
       execute: function () { MDApp.FSManager.openFolder(); }
     });
-    C.register("file.openFile", {
+    registerEditorCommand("file.openFile", {
       label: "단일 파일 열기...",
       shortcut: "Ctrl+Shift+O",
       execute: function () { MDApp.FSManager.openSingleLocalFile(); }
@@ -343,21 +461,21 @@ window.MDApp = window.MDApp || {};
       shortcut: "F5",
       execute: function () { MDApp.FSManager.refreshTree(); }
     });
-    C.register("file.newFile", {
+    registerEditorCommand("file.newFile", {
       label: "새 마크다운 파일",
       shortcut: "Ctrl+N",
       execute: function () { MDApp.FSManager.promptNewFile(); }
     });
-    C.register("file.newTab", {
+    registerEditorCommand("file.newTab", {
       label: "빈 탭 열기",
       shortcut: "Ctrl+Alt+N",
       execute: function () { MDApp.TabManager.createNewUntitledTab(); }
     });
-    C.register("file.newFolder", {
+    registerEditorCommand("file.newFolder", {
       label: "새 폴더 만들기...",
       execute: function () { MDApp.FSManager.promptNewFolder(); }
     });
-    C.register("file.save", {
+    registerEditorCommand("file.save", {
       label: "저장",
       shortcut: "Ctrl+S",
       execute: function () {
@@ -365,7 +483,7 @@ window.MDApp = window.MDApp || {};
         MDApp.FSManager.saveTabToDisk(tab, false);
       }
     });
-    C.register("file.saveAs", {
+    registerEditorCommand("file.saveAs", {
       label: "다른 이름으로 저장...",
       shortcut: "Ctrl+Shift+S",
       execute: function () {
@@ -373,23 +491,30 @@ window.MDApp = window.MDApp || {};
         MDApp.FSManager.saveTabToDisk(tab, true);
       }
     });
-    C.register("file.saveAll", {
+    registerEditorCommand("file.saveAll", {
       label: "모든 탭 저장",
       execute: function () { MDApp.TabManager.saveAllTabs(); }
     });
     C.register("file.exportMd", {
       label: "마크다운(.md) 파일 다운로드",
+      isEnabled: function () { return Boolean(getDisplayedDocument()); },
       execute: function () {
-        var tab = MDApp.TabManager.getActiveTab();
+        var tab = getDisplayedDocument();
         if (!tab) return;
         MDApp.FSManager.downloadFile(tab.title || "document.md", tab.content, "text/markdown;charset=utf-8");
       }
     });
     C.register("file.exportHtml", {
       label: "HTML 문서(.html)로 내보내기",
+      isEnabled: function () { return Boolean(getDisplayedDocument()); },
       execute: function () { exportCurrentTabAsHtml(); }
     });
-    C.register("file.closeTab", {
+    C.register("file.editPreview", {
+      label: "미리보기 문서 편집하기",
+      isEnabled: function () { return isPreviewMode() && Boolean(getDisplayedDocument()); },
+      execute: editPreview
+    });
+    registerEditorCommand("file.closeTab", {
       label: "현재 탭 닫기",
       shortcut: "Ctrl+W",
       execute: function () {
@@ -397,122 +522,122 @@ window.MDApp = window.MDApp || {};
         if (tab) MDApp.TabManager.closeTab(tab.id, false);
       }
     });
-    C.register("file.closeAllTabs", {
+    registerEditorCommand("file.closeAllTabs", {
       label: "모든 탭 닫기",
       execute: function () { MDApp.TabManager.closeAllTabs(); }
     });
 
     // --- Edit Commands ---
-    C.register("edit.undo", {
+    registerEditorCommand("edit.undo", {
       label: "실행 취소",
       shortcut: "Ctrl+Z",
       execute: function () { MDApp.Editor.undo(); }
     });
-    C.register("edit.redo", {
+    registerEditorCommand("edit.redo", {
       label: "다시 실행",
       shortcut: "Ctrl+Y",
       execute: function () { MDApp.Editor.redo(); }
     });
-    C.register("edit.find", {
+    registerEditorCommand("edit.find", {
       label: "찾기 및 바꾸기...",
       shortcut: "Ctrl+F",
       execute: function () { MDApp.Editor.toggleFindBar(); }
     });
-    C.register("edit.insertDate", {
+    registerEditorCommand("edit.insertDate", {
       label: "현재 날짜/시간 삽입",
       shortcut: "F6",
       execute: function () { MDApp.Editor.insertDateTime(); }
     });
 
     // --- Paragraph / Format Commands ---
-    C.register("format.h1", {
+    registerEditorCommand("format.h1", {
       label: "제목 1 (H1)",
       shortcut: "Ctrl+1",
       execute: function () { MDApp.Editor.setHeadingLevel(1); }
     });
-    C.register("format.h2", {
+    registerEditorCommand("format.h2", {
       label: "제목 2 (H2)",
       shortcut: "Ctrl+2",
       execute: function () { MDApp.Editor.setHeadingLevel(2); }
     });
-    C.register("format.h3", {
+    registerEditorCommand("format.h3", {
       label: "제목 3 (H3)",
       shortcut: "Ctrl+3",
       execute: function () { MDApp.Editor.setHeadingLevel(3); }
     });
-    C.register("format.h4", {
+    registerEditorCommand("format.h4", {
       label: "제목 4 (H4)",
       shortcut: "Ctrl+4",
       execute: function () { MDApp.Editor.setHeadingLevel(4); }
     });
-    C.register("format.bold", {
+    registerEditorCommand("format.bold", {
       label: "굵게 (Bold)",
       shortcut: "Ctrl+B",
       execute: function () { MDApp.Editor.wrapSelection("**", "**", "굵은 텍스트"); }
     });
-    C.register("format.italic", {
+    registerEditorCommand("format.italic", {
       label: "기울임 (Italic)",
       shortcut: "Ctrl+I",
       execute: function () { MDApp.Editor.wrapSelection("*", "*", "기울임 텍스트"); }
     });
-    C.register("format.strike", {
+    registerEditorCommand("format.strike", {
       label: "취소선 (Strikethrough)",
       shortcut: "Alt+Shift+5",
       execute: function () { MDApp.Editor.wrapSelection("~~", "~~", "취소선"); }
     });
-    C.register("format.highlight", {
+    registerEditorCommand("format.highlight", {
       label: "형광펜 하이라이트 (==)",
       execute: function () { MDApp.Editor.wrapSelection("==", "==", "강조 텍스트"); }
     });
-    C.register("format.inlineCode", {
+    registerEditorCommand("format.inlineCode", {
       label: "인라인 코드 (`)",
       execute: function () { MDApp.Editor.wrapSelection("`", "`", "code"); }
     });
-    C.register("format.ul", {
+    registerEditorCommand("format.ul", {
       label: "글머리 기호 목록 (-)",
       execute: function () { MDApp.Editor.prefixSelectedLines("- "); }
     });
-    C.register("format.ol", {
+    registerEditorCommand("format.ol", {
       label: "번호 매기기 목록 (1.)",
       execute: function () { MDApp.Editor.prefixSelectedLines("1. "); }
     });
-    C.register("format.task", {
+    registerEditorCommand("format.task", {
       label: "체크리스트 (- [ ])",
       execute: function () { MDApp.Editor.prefixSelectedLines("- [ ] "); }
     });
-    C.register("format.quote", {
+    registerEditorCommand("format.quote", {
       label: "인용구 (>)",
       execute: function () { MDApp.Editor.prefixSelectedLines("> "); }
     });
-    C.register("format.codeblock", {
+    registerEditorCommand("format.codeblock", {
       label: "코드 블록 삽입 (```)",
       execute: function () { MDApp.Editor.insertCodeBlock("javascript"); }
     });
-    C.register("format.table", {
+    registerEditorCommand("format.table", {
       label: "표(Table) 삽입...",
       shortcut: "Ctrl+T",
       execute: function () { MDApp.Editor.insertTableModal(); }
     });
-    C.register("format.link", {
+    registerEditorCommand("format.link", {
       label: "링크 삽입...",
       shortcut: "Ctrl+K",
       execute: function () { MDApp.Editor.insertLinkModal(); }
     });
-    C.register("format.image", {
+    registerEditorCommand("format.image", {
       label: "이미지 삽입...",
       execute: function () { MDApp.Editor.insertImageModal(); }
     });
-    C.register("format.hr", {
+    registerEditorCommand("format.hr", {
       label: "수평 구분선 (---)",
       execute: function () { MDApp.Editor.insertSnippet("\n---\n"); }
     });
-    C.register("format.toc", {
+    registerEditorCommand("format.toc", {
       label: "목차 ([TOC]) 삽입",
       execute: function () { MDApp.Editor.insertSnippet("\n[TOC]\n"); }
     });
 
     // --- View Commands ---
-    C.register("view.toggleSidebar", {
+    registerEditorCommand("view.toggleSidebar", {
       label: "좌측 폴더/파일 목록 표시",
       shortcut: "Ctrl+\\",
       isChecked: function () { return state.sidebarVisible; },
@@ -535,16 +660,16 @@ window.MDApp = window.MDApp || {};
       execute: function () { setViewMode("editor-only"); }
     });
     C.register("view.modePreview", {
-      label: "미리보기 단독 모드 (읽기 전용)",
-      isChecked: function () { return state.viewMode === "preview-only"; },
-      execute: function () { setViewMode("preview-only"); }
+      label: "미리보기 모드 (읽기 전용)",
+      isChecked: isPreviewMode,
+      execute: function () { setViewMode(isPreviewMode() ? previousEditorMode : "preview-only"); }
     });
-    C.register("view.toggleScrollSync", {
+    registerEditorCommand("view.toggleScrollSync", {
       label: "에디터 ↔ 미리보기 스크롤 동기화",
       isChecked: function () { return state.scrollSync; },
       execute: function () { toggleScrollSync(); }
     });
-    C.register("view.toggleLineNumbers", {
+    registerEditorCommand("view.toggleLineNumbers", {
       label: "에디터 줄 번호 표시",
       isChecked: function () { return state.showLineNumbers; },
       execute: function () {
@@ -552,7 +677,7 @@ window.MDApp = window.MDApp || {};
         applyLayoutState();
       }
     });
-    C.register("view.toggleWordWrap", {
+    registerEditorCommand("view.toggleWordWrap", {
       label: "자동 줄바꿈 (Word Wrap)",
       isChecked: function () { return state.wordWrap; },
       execute: function () {
@@ -581,7 +706,7 @@ window.MDApp = window.MDApp || {};
     });
 
     // --- Help & Extensibility Commands ---
-    C.register("help.openGuide", {
+    registerEditorCommand("help.openGuide", {
       label: "마크다운 문법 & 사용 가이드 열기",
       execute: function () {
         MDApp.TabManager.openTab({
@@ -671,11 +796,11 @@ window.MDApp = window.MDApp || {};
           type: "submenu",
           label: "콜아웃 박스 삽입 (Callout)",
           items: [
-            { label: "[!NOTE] 참고 콜아웃", action: function () { MDApp.Editor.insertCallout("NOTE"); } },
-            { label: "[!TIP] 팁 콜아웃", action: function () { MDApp.Editor.insertCallout("TIP"); } },
-            { label: "[!IMPORTANT] 중요 콜아웃", action: function () { MDApp.Editor.insertCallout("IMPORTANT"); } },
-            { label: "[!WARNING] 주의 콜아웃", action: function () { MDApp.Editor.insertCallout("WARNING"); } },
-            { label: "[!CAUTION] 경고 콜아웃", action: function () { MDApp.Editor.insertCallout("CAUTION"); } }
+            { label: "[!NOTE] 참고 콜아웃", isEnabled: canEdit, action: function () { MDApp.Editor.insertCallout("NOTE"); } },
+            { label: "[!TIP] 팁 콜아웃", isEnabled: canEdit, action: function () { MDApp.Editor.insertCallout("TIP"); } },
+            { label: "[!IMPORTANT] 중요 콜아웃", isEnabled: canEdit, action: function () { MDApp.Editor.insertCallout("IMPORTANT"); } },
+            { label: "[!WARNING] 주의 콜아웃", isEnabled: canEdit, action: function () { MDApp.Editor.insertCallout("WARNING"); } },
+            { label: "[!CAUTION] 경고 콜아웃", isEnabled: canEdit, action: function () { MDApp.Editor.insertCallout("CAUTION"); } }
           ]
         }
       ]
@@ -765,6 +890,7 @@ window.MDApp = window.MDApp || {};
           items: [
             {
               label: "회의록 템플릿 삽입",
+              isEnabled: canEdit,
               action: function () {
                 app.Editor.insertSnippet(
                   "\n## 주간 회의록\n- **일시**: \n- **참석자**: \n\n### 주요 안건\n1. \n\n### 결정 사항\n- [ ] \n"
@@ -773,6 +899,7 @@ window.MDApp = window.MDApp || {};
             },
             {
               label: "장애/이슈 보고서 템플릿 삽입",
+              isEnabled: canEdit,
               action: function () {
                 app.Editor.insertSnippet(
                   "\n## 이슈 리포트\n> [!WARNING] 현상 요약\n> \n\n### 원인 분석\n- \n\n### 조치 내역\n- [ ] \n"
@@ -782,6 +909,7 @@ window.MDApp = window.MDApp || {};
             { type: "divider" },
             {
               label: "현재 문서 단어 통계 팝업",
+              isEnabled: canEdit,
               action: function () {
                 var st = app.Editor.getStats();
                 app.App.showConfirmModal({
@@ -865,6 +993,7 @@ window.MDApp = window.MDApp || {};
         e.preventDefault();
         MDApp.Commands.execute("format.table");
       } else if (key === "f") {
+        if (isPreviewMode()) return;
         e.preventDefault();
         MDApp.Commands.execute("edit.find");
       } else if (key === "1" || key === "2" || key === "3" || key === "4") {
@@ -897,6 +1026,15 @@ window.MDApp = window.MDApp || {};
     var statusSyncEl = document.getElementById("status-scroll-sync");
     var statusPreviewEl = document.getElementById("status-preview-toggle");
 
+    if (isPreviewMode()) {
+      var selected = previewDocument;
+      statusFileEl.textContent = selected
+        ? (selected.path || selected.title) + (selected.dirty ? " (미저장)" : "")
+        : "선택된 문서 없음";
+      statusPreviewEl.textContent = "미리보기 모드";
+      return;
+    }
+
     if (statusFileEl && tab) {
       statusFileEl.textContent = (tab.path || tab.title) + (tab.dirty ? " (수정됨)" : " (저장됨)");
     }
@@ -918,7 +1056,7 @@ window.MDApp = window.MDApp || {};
   }
 
   function exportCurrentTabAsHtml() {
-    var tab = MDApp.TabManager.getActiveTab();
+    var tab = getDisplayedDocument();
     if (!tab) return;
     var renderedBody = MDApp.MarkdownEngine.render(tab.content);
     var docTitle = (tab.title || "document").replace(/\.md$/i, "");
@@ -1255,6 +1393,10 @@ window.MDApp = window.MDApp || {};
     toggleSidebar: toggleSidebar,
     togglePreview: togglePreview,
     setViewMode: setViewMode,
+    isPreviewMode: isPreviewMode,
+    previewFile: previewFile,
+    clearFilePreview: clearFilePreview,
+    getPreviewFilePath: getPreviewFilePath,
     toggleScrollSync: toggleScrollSync,
     toggleTheme: toggleTheme,
     handleEditorScroll: handleEditorScroll,

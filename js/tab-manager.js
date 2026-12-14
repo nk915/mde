@@ -33,7 +33,7 @@ window.MDApp = window.MDApp || {};
 
   function saveCurrentEditorViewState() {
     var current = getActiveTab();
-    if (!current) return;
+    if (!current || MDApp.App.isPreviewMode()) return;
     var textarea = document.getElementById("markdown-input");
     if (textarea) {
       current.selectionStart = textarea.selectionStart;
@@ -127,7 +127,7 @@ window.MDApp = window.MDApp || {};
 
   function openTab(options) {
     // Check if file with same path is already open
-    if (options.path) {
+    if (options.path && !options.skipPathMatch) {
       var existing = tabs.find(function (t) {
         return t.path === options.path;
       });
@@ -147,6 +147,7 @@ window.MDApp = window.MDApp || {};
       dirty: Boolean(options.dirty),
       fileHandle: options.fileHandle || null,
       parentHandle: options.parentHandle || null,
+      sourceFile: options.sourceFile || null,
       needsSaveAs: false,
       selectionStart: 0,
       selectionEnd: 0,
@@ -213,7 +214,10 @@ window.MDApp = window.MDApp || {};
     if (!tab) return;
     if (newTitle) tab.title = newTitle;
     if (newPath) tab.path = newPath;
-    if (fileHandle) tab.fileHandle = fileHandle;
+    if (fileHandle) {
+      tab.fileHandle = fileHandle;
+      tab.sourceFile = null;
+    }
     tab.needsSaveAs = false;
     tab.savedContent = tab.content;
     tab.dirty = false;
@@ -289,9 +293,9 @@ window.MDApp = window.MDApp || {};
     });
   }
 
-  function updateTabPathOnRename(oldPath, newPath, newName, newHandle) {
+  function updateTabPathOnRename(oldPath, newPath, newName, newHandle, tabId) {
     tabs.forEach(function (t) {
-      if (t.path === oldPath) {
+      if (tabId ? t.id === tabId : t.path === oldPath) {
         t.path = newPath;
         t.title = newName;
         t.fileHandle = newHandle;
